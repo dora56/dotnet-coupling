@@ -76,8 +76,8 @@ Phase 1 では、当初 Phase 2 以降でもよかった品質基盤を前倒し
   に備えて明文化済み。
 - `FsCheck.Xunit` は xUnit v3 と噛み合わせが悪いため使わない。`FsCheck` core を
   xUnit v3 `[Fact]` から直接呼び、scoring の不変条件を検証する。
-- Mutation score を主指標、coverage を補助指標とする。coverage threshold gate は
-  Phase 1/2 では導入しない。
+- Phase 1/2 では mutation score を主指標、coverage を補助指標としていた。
+  現行の品質ゲートは [CI Suite 設計](10-engineering.md#308-ci-suite-設計) を参照。
 - JSON schema と CLI exit code は Phase 2 dogfooding 中も意図なく壊さない。
 
 ### Phase 2: Public alpha
@@ -266,7 +266,6 @@ Architecture drivers:
 - 既存 CLI / JSON 契約を壊さない。
 - 導入チームが既存負債で詰まらないように、baseline と suppression を組み合わせる。
 - `syntax` mode は既定のまま維持し、`semantic` は preview 明示オプションに留める。
-- mutation は nightly / manual / local 中心で実行し、PR / release workflow からは外す。
 - complexity 指標は Phase 6 に残し、Phase 4 の `--hotspots` では使わない。
 
 #### Phase 4a: PR Feedback First

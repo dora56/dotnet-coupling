@@ -10,22 +10,21 @@ public sealed class CiSummaryScriptTests
     public async Task GenerateCiSummary_NoCouplingArtifacts_ReportsCouplingFeedbackUnavailable()
     {
         string directory = CreateDirectory();
-        string mutationDirectory = Path.Combine(directory, "mutation");
         string couplingDirectory = Path.Combine(directory, "coupling");
 
-        CommandResult result = await RunSummaryScriptAsync(mutationDirectory, couplingDirectory);
+        CommandResult result = await RunSummaryScriptAsync(couplingDirectory);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("| Coupling feedback | not available for this run |", result.Output);
         Assert.Contains("- Status: not available for this run", result.Output);
         Assert.DoesNotContain("| Coverage |", result.Output);
+        Assert.DoesNotContain("Mutation", result.Output);
     }
 
     [Fact]
     public async Task GenerateCiSummary_WithCouplingArtifacts_IncludesHotspotExcerpt()
     {
         string directory = CreateDirectory();
-        string mutationDirectory = Path.Combine(directory, "mutation");
         string couplingDirectory = Path.Combine(directory, "coupling");
         Directory.CreateDirectory(couplingDirectory);
         File.WriteAllText(Path.Combine(couplingDirectory, "dotnet-coupling.sarif"), "{}");
@@ -36,7 +35,7 @@ public sealed class CiSummaryScriptTests
             1. Sample.Api.Handler score=0.80
             """);
 
-        CommandResult result = await RunSummaryScriptAsync(mutationDirectory, couplingDirectory);
+        CommandResult result = await RunSummaryScriptAsync(couplingDirectory);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("| Coupling feedback | 1 SARIF / 1 hotspots artifact(s) |", result.Output);
@@ -115,7 +114,6 @@ public sealed class CiSummaryScriptTests
             """);
 
         CommandResult result = await RunSummaryScriptAsync(
-            Path.Combine(directory, "mutation"),
             Path.Combine(directory, "coupling"),
             semanticDirectory);
 
@@ -124,7 +122,6 @@ public sealed class CiSummaryScriptTests
     }
 
     private static async Task<CommandResult> RunSummaryScriptAsync(
-        string mutationDirectory,
         string couplingDirectory,
         string? semanticDirectory = null)
     {
@@ -135,8 +132,6 @@ public sealed class CiSummaryScriptTests
             RedirectStandardError = true,
         };
         startInfo.ArgumentList.Add(Path.Combine(TestPaths.RepositoryRoot, "scripts", "generate-ci-summary.sh"));
-        startInfo.ArgumentList.Add("--mutation-dir");
-        startInfo.ArgumentList.Add(mutationDirectory);
         startInfo.ArgumentList.Add("--coupling-dir");
         startInfo.ArgumentList.Add(couplingDirectory);
         if (semanticDirectory is not null)

@@ -5,18 +5,6 @@ namespace DotnetCoupling.Tests;
 public sealed class CiWorkflowTests
 {
     [Fact]
-    public void CiWorkflow_DoesNotRunMutationInPullRequestFeedbackLoop()
-    {
-        string workflow = ReadCiWorkflow();
-        string reportJob = ExtractJob(workflow, "report");
-
-        Assert.DoesNotContain("\n  mutation:", workflow);
-        Assert.DoesNotContain("- mutation", reportJob);
-        Assert.DoesNotContain("Download mutation report", reportJob);
-        Assert.Contains("--mutation-dir artifacts/mutation", reportJob);
-    }
-
-    [Fact]
     public void CouplingFeedbackJob_UploadsSarifOnlyForMainPushOrSameRepoPullRequest()
     {
         string workflow = ReadCiWorkflow();
@@ -93,24 +81,6 @@ public sealed class CiWorkflowTests
         Assert.Contains("semantic-self-report.json", job);
         Assert.Contains("name: semantic-self-report", job);
         Assert.Contains("if-no-files-found: error", job);
-    }
-
-    [Fact]
-    public void NightlyMutationWorkflow_RunsFullStrykerAndUploadsReport()
-    {
-        string workflowPath = Path.Combine(TestPaths.RepositoryRoot, ".github", "workflows", "nightly-mutation.yml");
-        string workflow = File.ReadAllText(workflowPath);
-
-        Assert.Contains("name: nightly-mutation", workflow);
-        Assert.Contains("schedule:", workflow);
-        Assert.Contains("workflow_dispatch:", workflow);
-        Assert.Contains("timeout-minutes: 90", workflow);
-        Assert.Contains("config: stryker-config.json", workflow);
-        Assert.Contains("config: stryker-complexity-config.json", workflow);
-        Assert.Contains("dotnet tool run dotnet-stryker -- --config-file \"${{ matrix.config }}\"", workflow);
-        Assert.DoesNotContain("--since", workflow);
-        Assert.Contains("name: mutation-report-${{ matrix.name }}", workflow);
-        Assert.Contains("path: StrykerOutput/**", workflow);
     }
 
     [Fact]

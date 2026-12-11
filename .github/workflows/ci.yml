@@ -379,7 +379,6 @@ jobs:
         shell: bash
         run: |
           scripts/generate-ci-summary.sh \
-            --mutation-dir artifacts/mutation \
             --coupling-dir artifacts/coupling \
             --semantic-dir artifacts/semantic-self \
             | tee ci-summary.md | tee -a "$GITHUB_STEP_SUMMARY"
