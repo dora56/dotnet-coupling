@@ -228,8 +228,6 @@ It reuses detected problem/recommendation text and does not invent source code.
   CLI-contract lenses
 - dogfooding targets self plus Humanizer, FluentValidation, MediatR, and one DDD
   sample where semantic workspace loading is viable
-- mutation remains nightly/local and is run locally for changed Core graph and
-  prioritization logic
 
 Release requires:
 

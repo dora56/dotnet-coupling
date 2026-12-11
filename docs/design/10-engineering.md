@@ -236,14 +236,10 @@ public Property HigherVolatility_LowerOrEqualScore(
 - Seed を固定して CI で再現可能にする（flaky にしない）
 - CI では `MaxTest = 500`、ローカルでは `1000`
 
-### 30.6 Mutation Testing (Stryker.NET)
+### 30.6 Coverage
 
-テストの品質（kill 率）を検証するため [Stryker.NET](https://github.com/stryker-mutator/stryker-net) を使用する。
-
-Coverage は補助指標として扱う。line / branch coverage は「未実行領域を見つける」
-ために使い、テスト品質の主判定は mutation score に置く。Coverage だけを上げる
-ための浅いテスト追加は避け、coverage で見つかった穴は Stryker の生存 mutant や
-境界条件テストと突き合わせて優先順位を決める。
+Line / branch coverage は未実行領域や急な退行を見つける補助指標とする。
+テストが仕様違反を検出できるかどうかは、カバレッジだけでは判断しない。
 
 ```bash
 dotnet test --configuration Release \
@@ -260,92 +256,9 @@ xUnit v3 test project は `<UseMicrosoftTestingPlatformRunner>true</UseMicrosoft
 `Microsoft.Testing.Extensions.CodeCoverage` で Cobertura XML を出力する。
 test assembly は既定で除外される。
 
-PR CI では mutation testing を実行しない。Coverage は同じ CI 内で収集するが、
-Phase 1 では threshold gate にしない。CI は `coverage-report`、
-`dotnet-coupling-sarif`、`dotnet-coupling-hotspots` を artifact として保存し、
-coverage は Cobertura XML、coupling feedback は SARIF / Hotspots text で確認できる
-ようにする。Mutation は `nightly-mutation` workflow と local/manual 実行で扱い、
-`stryker-config.json` の `break` threshold はその実行で検証する。
-
-#### 対象と除外
-
-| 対象（mutate する） | 除外（mutate しない） |
-|---|---|
-| `DotnetCoupling.Core` の scoring / classifier / issue detection | `Program.cs`（CLI entrypoint） |
-| Balance Score 計算 | `ReportRenderer.cs`（出力フォーマット） |
-| Grade 判定ロジック | Git プロセス起動部分 |
-| Circular dependency 検出 | テストコード自体 |
-
-#### 設定
-
-```json
-{
-  "stryker-config": {
-    "project": "src/DotnetCoupling.Core/DotnetCoupling.Core.csproj",
-    "test-projects": ["tests/DotnetCoupling.Tests/DotnetCoupling.Tests.csproj"],
-    "mutate": [
-      "CouplingScoring.cs",
-      "IssueDetector.cs"
-    ],
-    "thresholds": {
-      "high": 80,
-      "low": 60,
-      "break": 60
-    },
-    "reporters": ["html", "json", "progress"],
-    "concurrency": 4,
-    "mutation-level": "Standard",
-    "ignore-mutations": [
-      "assignment",
-      "initializer",
-      "block",
-      "statement",
-      "unary",
-      "update",
-      "string",
-      "stringmethod",
-      "linq",
-      "math",
-      "checked",
-      "regex",
-      "bitwise"
-    ],
-    "test-runner": "mtp"
-  }
-}
-```
-
-`mtp` を使うのは、現在のテスト構成では coverage-based optimization が安定して効き、
-`vstest` より mutation 対象数と実行時間を抑えやすいためである。
-また Phase 3 時点では、score / grade / issue 境界を守る回帰検知を優先し、
-`arithmetic` / `logical` / `equality` / `boolean` を主対象として残す。
-
-#### 特に有効なミューテーション
-
-| ミューテーション種類 | 検出対象コード |
-|---|---|
-| 算術演算子置換 (`+` → `-`) | Balance Score の `Math.Abs`, `Math.Clamp` |
-| 比較演算子置換 (`>=` → `>`) | Grade 判定の閾値境界 |
-| 論理結合置換 (`&&` → `\|\|`) | Issue 検出の条件式 |
-| 定数変更 | Volatility 閾値 (`3..10` → `Medium`) |
-
-#### 閾値
-
-| 指標 | 値 | 意味 |
-|---|---|---|
-| `high` | 80% | この以上なら十分 |
-| `low` | 60% | この以下は要改善 |
-| `break` | 60% | CI を失敗させる最低ライン |
-
-#### CI 配置
-
-| Suite | Stryker 実行 | 理由 |
-|---|---|---|
-| PR gate | No | PR feedback loop は build / test / format / coupling feedback に集中する |
-| Branch / manual | Yes (`workflow_dispatch` or local) | 大きめの refactor で事前検証する |
-| Main branch | No by default | main push は build / test / format / package smoke を優先し、feedback loop を重くしない |
-| Nightly | Yes | full mutation と長期 trend を CI feedback loop から分離する |
-| Release gate | No | 公開フローの責務を pack/publish/release に限定する |
+CI は `coverage-report`、`dotnet-coupling-sarif`、`dotnet-coupling-hotspots` を
+artifact として保存する。coverage は Cobertura XML、coupling feedback は
+SARIF / Hotspots text で確認できる。
 
 #### Coverage feedback
 
@@ -362,9 +275,6 @@ custom metric として渡す。
 - fork PR: Job Summary only
 - main: `artifact://${GITHUB_REPOSITORY}` に比較用 report を保存
 
-Mutation は引き続き主指標であり、coverage は未実行領域と急な退行を検出する補助指標
-として扱う。
-
 ### 30.7 テスト依存パッケージ
 
 ```xml
@@ -376,24 +286,13 @@ Mutation は引き続き主指標であり、coverage は未実行領域と急�
 </ItemGroup>
 ```
 
-Global tool:
-
-```bash
-dotnet tool install --global dotnet-stryker
-```
-
 ### 30.8 CI Suite 設計
 
 | Suite | Trigger | 含むテスト | 目標時間 |
 |---|---|---|---|
 | PR gate | `pull_request` | Static + Unit (small) + Integration (medium) + coupling feedback | < 5 min |
 | Main push | `main` への push | Static + Unit + Integration + package smoke + report aggregation | < 10 min |
-| Nightly | schedule / manual | Full mutation + extended diagnostics | < 90 min |
 | Release | tag push | All + E2E + pack/publish/release | < 10 min |
-
-Mutation は PR workflow から外し、`nightly-mutation` の schedule / manual dispatch
-または local 実行で確認する。公開前に必要な mutation 確認は nightly / manual /
-local のいずれかで実施し、release workflow からは外す。
 
 ---
 
@@ -450,52 +349,6 @@ jobs:
       - run: dotnet nuget push src/DotnetCoupling.Cli/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-```
-
-### 31.3 Nightly (Mutation Testing)
-
-Stryker.NET による mutation score の regression 検知を nightly で実行する。
-
-```yaml
-name: nightly-mutation
-
-on:
-  schedule:
-    - cron: "0 4 * * *"
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  mutation:
-    runs-on: ubuntu-slim
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "10.0.x"
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.nuget/packages
-            ~/.dotnet/toolResolverCache
-          key: dotnet-${{ runner.os }}-${{ hashFiles('dotnet-coupling.slnx', '**/*.csproj', '**/packages.lock.json', 'Directory.Build.*', '.config/dotnet-tools.json') }}
-          restore-keys: |
-            dotnet-${{ runner.os }}-
-      - run: dotnet restore dotnet-coupling.slnx --locked-mode
-      - run: dotnet tool restore
-      - run: dotnet tool run dotnet-stryker -- --config-file stryker-config.json
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mutation-report
-          path: StrykerOutput/**
-          if-no-files-found: warn
-          retention-days: 14
 ```
 
 ### 31.4 GitHub Release ノート生成 (`softprops/action-gh-release`)

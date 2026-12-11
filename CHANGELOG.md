@@ -2,6 +2,13 @@
 
 All notable changes to `dotnet-coupling` are collected here.
 
+## Unreleased
+
+### Removed
+
+- Retired nightly and manual Stryker mutation testing and its CI summary output.
+  Existing coverage and coupling feedback checks remain in place.
+
 ## 0.6.1
 
 Patch release focused on analysis and CI feedback reliability.

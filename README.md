@@ -289,23 +289,21 @@ Schema files live under [`schemas/`](schemas/).
 
 ## CI and Quality Gates
 
-Mutation score is the primary test-quality signal. Coverage is collected as a
-supporting signal to find unexercised areas, not as the main quality gate.
+Existing regression tests check behavior; line and branch coverage help identify
+unexercised code and guard against coverage regressions.
 
 Current CI posture:
 
 - `pull_request`: build, test, format, package smoke, report aggregation, and coupling feedback
 - `main` push: build, test, format, package smoke, and report aggregation
 - same-repo PR / main push: coupling SARIF upload to GitHub Code Scanning
-- `nightly-mutation`: full Stryker run on schedule or manual dispatch
 - `release`: build, test, format, pack, local tool smoke, publish
 
 CI uploads `coverage-report`, `semantic-self-report`, `dotnet-coupling-sarif`,
 `dotnet-coupling-hotspots`, and dogfood artifacts for inspection. octocov adds
 line and branch coverage, the main-branch delta, and same-repository PR feedback.
 Line coverage must remain at least 90%, branch coverage at least 80%, and neither
-may regress by more than 0.1 percentage points. Mutation appears as not available
-in PR CI and is reported by the nightly workflow instead.
+may regress by more than 0.1 percentage points.
 
 ## Current Blind Spots
 
@@ -327,8 +325,6 @@ dotnet test dotnet-coupling.slnx --configuration Release --no-restore
 dotnet format dotnet-coupling.slnx --verify-no-changes --no-restore
 dotnet test dotnet-coupling.slnx --configuration Release --results-directory TestResults/Coverage --coverage --coverage-output coverage.cobertura.xml --coverage-output-format cobertura
 dotnet tool restore
-dotnet tool run dotnet-stryker -- --config-file stryker-config.json
-dotnet tool run dotnet-stryker -- --config-file stryker-complexity-config.json
 ```
 
 Release history is collected in [`CHANGELOG.md`](CHANGELOG.md).
